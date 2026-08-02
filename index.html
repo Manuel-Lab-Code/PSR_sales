@@ -1,0 +1,1601 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>Territory Ledger — Chivita Sales Tracker</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,400;0,9..144,500;0,9..144,600;0,9..144,700;1,9..144,500&family=Inter:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<style>
+  /* ============ TOKENS ============ */
+  :root{
+    --paper:#F5F2EA;
+    --paper-raised:#FCFAF3;
+    --ink:#1E2A22;
+    --ink-soft:#5B6659;
+    --ink-faint:#8A9186;
+    --forest:#2C5F52;
+    --forest-deep:#1B3D34;
+    --forest-tint:#E4ECE7;
+    --amber:#C1862F;
+    --amber-tint:#F3E6D0;
+    --coral:#B8492F;
+    --coral-tint:#F3DFD8;
+    --line:#DEDACC;
+    --line-strong:#C7C2AE;
+    --shadow:0 1px 2px rgba(30,42,34,0.06), 0 8px 24px -12px rgba(30,42,34,0.18);
+    --radius-s:8px;
+    --radius-m:14px;
+    --radius-l:22px;
+    --font-display:'Fraunces', Georgia, serif;
+    --font-body:'Inter', -apple-system, sans-serif;
+    --font-mono:'IBM Plex Mono', monospace;
+    --sidebar-w:0px;
+  }
+  @media (min-width:641px){ :root{ --sidebar-w:76px; } }
+  @media (min-width:1024px){ :root{ --sidebar-w:256px; } }
+
+  *{ box-sizing:border-box; }
+  html,body{ margin:0; padding:0; }
+  body{
+    background:var(--paper);
+    color:var(--ink);
+    font-family:var(--font-body);
+    font-size:15px;
+    line-height:1.5;
+    -webkit-font-smoothing:antialiased;
+    min-height:100vh;
+  }
+  h1,h2,h3,.display{ font-family:var(--font-display); font-weight:600; letter-spacing:-0.01em; margin:0; }
+  .mono{ font-family:var(--font-mono); }
+  a{ color:inherit; }
+  button{ font-family:var(--font-body); cursor:pointer; }
+  input,select,textarea{ font-family:var(--font-body); font-size:15px; }
+  ::selection{ background:var(--amber-tint); color:var(--forest-deep); }
+
+  :focus-visible{ outline:2.5px solid var(--amber); outline-offset:2px; border-radius:4px; }
+
+  @media (prefers-reduced-motion: reduce){
+    *{ animation-duration:0.001ms !important; animation-iteration-count:1 !important; transition-duration:0.001ms !important; }
+  }
+
+  /* ============ APP GRID ============ */
+  .app{
+    display:grid;
+    grid-template-columns: var(--sidebar-w) 1fr;
+    grid-template-rows:auto 1fr;
+    min-height:100vh;
+  }
+  @media (max-width:640px){
+    .app{ grid-template-columns: 1fr; padding-bottom:70px; }
+  }
+
+  /* ============ SIDEBAR ============ */
+  .sidebar{
+    display:none;
+    grid-row:1 / 3;
+    background:var(--forest-deep);
+    color:#EDEFE7;
+    flex-direction:column;
+    padding:20px 12px;
+    position:sticky;
+    top:0;
+    height:100vh;
+  }
+  @media (min-width:641px){ .sidebar{ display:flex; } }
+
+  .brand{
+    display:flex; align-items:center; gap:10px;
+    padding:6px 8px 22px 8px;
+    border-bottom:1px solid rgba(237,239,231,0.14);
+    margin-bottom:18px;
+  }
+  .brand-mark{
+    width:34px; height:34px; flex:none; border-radius:8px;
+    background:var(--amber);
+    display:flex; align-items:center; justify-content:center;
+    font-family:var(--font-display); font-weight:700; color:var(--forest-deep); font-size:16px;
+    transform:rotate(-4deg);
+  }
+  .brand-text{ display:none; }
+  @media (min-width:1024px){ .brand-text{ display:block; } }
+  .brand-text .name{ font-family:var(--font-display); font-size:16px; font-weight:600; line-height:1.1; }
+  .brand-text .sub{ font-size:11px; color:#BFC7B9; letter-spacing:.04em; text-transform:uppercase; margin-top:2px; }
+
+  .rep-card{
+    display:none;
+    background:rgba(237,239,231,0.07);
+    border:1px solid rgba(237,239,231,0.12);
+    border-radius:var(--radius-m);
+    padding:14px;
+    margin-bottom:18px;
+  }
+  @media (min-width:1024px){ .rep-card{ display:block; } }
+  .rep-card .rep-name{ font-family:var(--font-display); font-size:17px; font-weight:600; }
+  .rep-card .rep-territory{ font-size:12.5px; color:#BFC7B9; margin-top:3px; }
+  .rep-card .rep-date{ font-size:11px; color:#9AA394; margin-top:10px; font-family:var(--font-mono); }
+
+  .nav{ display:flex; flex-direction:column; gap:3px; flex:1; }
+  .nav-btn{
+    display:flex; align-items:center; gap:12px;
+    padding:11px 10px;
+    border:none; background:transparent; color:#CBD1C4;
+    border-radius:var(--radius-s);
+    text-align:left;
+    font-size:14px; font-weight:500;
+    transition:background .15s ease, color .15s ease;
+    justify-content:center;
+  }
+  @media (min-width:1024px){ .nav-btn{ justify-content:flex-start; } }
+  .nav-btn svg{ width:20px; height:20px; flex:none; stroke:currentColor; }
+  .nav-btn .nav-label{ display:none; white-space:nowrap; }
+  @media (min-width:1024px){ .nav-btn .nav-label{ display:inline; } }
+  .nav-btn:hover{ background:rgba(237,239,231,0.08); color:#fff; }
+  .nav-btn.active{ background:var(--amber); color:var(--forest-deep); font-weight:600; }
+
+  .sidebar-footer{ border-top:1px solid rgba(237,239,231,0.14); padding-top:12px; margin-top:8px; }
+  .reset-link{
+    background:none; border:none; color:#9AA394; font-size:12px; padding:8px 10px;
+    display:flex; align-items:center; gap:8px; border-radius:var(--radius-s); width:100%;
+    justify-content:center;
+  }
+  @media (min-width:1024px){ .reset-link{ justify-content:flex-start; } }
+  .reset-link .nav-label{ display:none; }
+  @media (min-width:1024px){ .reset-link .nav-label{ display:inline; } }
+  .reset-link:hover{ color:#EDEFE7; background:rgba(237,239,231,0.08); }
+  .reset-link svg{ width:16px; height:16px; flex:none; }
+
+  /* ============ TOPBAR ============ */
+  .topbar{
+    grid-column:2;
+    display:flex; align-items:center; justify-content:space-between;
+    padding:18px clamp(16px,3vw,32px);
+    border-bottom:1px solid var(--line);
+    background:var(--paper);
+    position:sticky; top:0; z-index:20;
+  }
+  @media (max-width:640px){ .topbar{ grid-column:1; padding:16px 18px; } }
+  .topbar-title{ font-family:var(--font-display); font-size:clamp(20px,3vw,26px); font-weight:600; }
+  .topbar-right{ display:flex; align-items:center; gap:14px; }
+  .topbar-date{ font-family:var(--font-mono); font-size:12.5px; color:var(--ink-soft); display:none; }
+  @media (min-width:641px){ .topbar-date{ display:block; } }
+  .btn-new{
+    display:none;
+    align-items:center; gap:7px;
+    background:var(--forest); color:#fff; border:none;
+    padding:10px 16px; border-radius:999px; font-size:13.5px; font-weight:600;
+    box-shadow:var(--shadow);
+  }
+  @media (min-width:1024px){ .btn-new{ display:inline-flex; } }
+  .btn-new:hover{ background:var(--forest-deep); }
+  .btn-new svg{ width:16px; height:16px; }
+
+  /* ============ CONTENT ============ */
+  .content{
+    grid-column:2;
+    padding:clamp(16px,3vw,32px);
+    max-width:1320px;
+    width:100%;
+    margin:0 auto;
+  }
+  @media (max-width:640px){ .content{ grid-column:1; padding:16px 18px 24px; } }
+
+  .tab-panel{ display:none; }
+  .tab-panel.active{ display:block; animation:rise .35s ease both; }
+  @keyframes rise{ from{ opacity:0; transform:translateY(8px); } to{ opacity:1; transform:translateY(0); } }
+
+  /* ============ CARDS / GENERIC ============ */
+  .card{
+    background:var(--paper-raised);
+    border:1px solid var(--line);
+    border-radius:var(--radius-m);
+    padding:18px;
+  }
+  .section-title{ font-family:var(--font-display); font-size:18px; font-weight:600; margin:0 0 4px; }
+  .section-sub{ font-size:13px; color:var(--ink-soft); margin:0 0 16px; }
+  .eyebrow{ font-size:11px; letter-spacing:.09em; text-transform:uppercase; color:var(--ink-faint); font-weight:600; }
+
+  /* ============ HERO / STAMP ============ */
+  .hero{
+    display:flex; flex-direction:column; gap:22px;
+    background:var(--paper-raised);
+    border:1px solid var(--line);
+    border-radius:var(--radius-l);
+    padding:clamp(18px,3vw,28px);
+    margin-bottom:22px;
+    animation:rise .4s ease both;
+  }
+  @media (min-width:768px){ .hero{ flex-direction:row; align-items:center; gap:32px; } }
+
+  .stamp-wrap{ flex:none; display:flex; justify-content:center; }
+  .stamp-svg{ width:132px; height:132px; transform:rotate(-6deg); }
+  @media (min-width:768px){ .stamp-svg{ width:152px; height:152px; } }
+  .stamp-pct{ font-family:var(--font-mono); font-size:30px; font-weight:600; }
+  .stamp-label{ font-family:var(--font-body); font-size:8.5px; letter-spacing:.12em; font-weight:700; }
+
+  .hero-main{ flex:1; min-width:0; }
+  .hero-eyebrow{ font-size:11px; letter-spacing:.09em; text-transform:uppercase; color:var(--ink-faint); font-weight:600; margin-bottom:6px; }
+  .hero-headline{ font-family:var(--font-display); font-size:clamp(22px,3.4vw,32px); font-weight:600; line-height:1.15; }
+  .hero-headline .num{ color:var(--forest); }
+  .hero-sub{ font-size:13.5px; color:var(--ink-soft); margin-top:8px; }
+
+  .tally{ display:flex; align-items:center; gap:10px; margin-top:16px; flex-wrap:wrap; }
+  .tally-label{ font-size:11.5px; color:var(--ink-faint); font-family:var(--font-mono); white-space:nowrap; }
+  .tally-track{ flex:1; min-width:120px; height:6px; background:var(--line); border-radius:4px; overflow:hidden; }
+  .tally-fill{ height:100%; background:var(--amber); border-radius:4px; transition:width .5s ease; }
+
+  .sample-banner{
+    display:flex; align-items:center; justify-content:space-between; gap:12px; flex-wrap:wrap;
+    background:var(--amber-tint); border:1px solid #E4CFA4; color:#6B4A16;
+    border-radius:var(--radius-m); padding:11px 16px; font-size:13px; margin-bottom:18px;
+  }
+  .sample-banner button{
+    background:var(--forest-deep); color:#fff; border:none; border-radius:999px; padding:7px 14px; font-size:12px; font-weight:600; white-space:nowrap;
+  }
+
+  /* ============ KPI GRID ============ */
+  .kpi-grid{ display:grid; grid-template-columns:1fr; gap:14px; margin-bottom:22px; }
+  @media (min-width:641px){ .kpi-grid{ grid-template-columns:repeat(2,1fr); } }
+  @media (min-width:1024px){ .kpi-grid{ grid-template-columns:repeat(4,1fr); } }
+
+  /* ============ PRODUCT GRID ============ */
+  .product-grid{ display:grid; grid-template-columns:1fr; gap:14px; }
+  @media (min-width:768px){ .product-grid{ grid-template-columns:repeat(2,1fr); } }
+  @media (min-width:1280px){ .product-grid{ grid-template-columns:repeat(3,1fr); } }
+  .product-card{ background:var(--paper-raised); border:1px solid var(--line); border-radius:var(--radius-m); padding:18px; }
+  .product-card .pc-name{ font-family:var(--font-display); font-size:16.5px; font-weight:600; }
+  .product-card .pc-desc{ font-size:12.5px; color:var(--ink-soft); margin-top:4px; margin-bottom:14px; }
+  .pill-group{ margin-bottom:10px; }
+  .pill-group-label{ font-size:10.5px; text-transform:uppercase; letter-spacing:.07em; color:var(--ink-faint); font-weight:600; margin-bottom:7px; }
+  .pill-row{ display:flex; flex-wrap:wrap; gap:6px; }
+  .flavor-pill{ background:var(--forest-tint); color:var(--forest-deep); font-size:12px; font-weight:600; padding:5px 11px; border-radius:999px; }
+  .pack-pill{ background:transparent; border:1px solid var(--line-strong); color:var(--ink-soft); font-size:11.5px; font-weight:600; padding:4px 10px; border-radius:999px; }
+
+  .kpi{
+    background:var(--paper-raised); border:1px solid var(--line); border-radius:var(--radius-m);
+    padding:16px; animation:rise .4s ease both;
+  }
+  .kpi:nth-child(1){ animation-delay:.02s; } .kpi:nth-child(2){ animation-delay:.07s; }
+  .kpi:nth-child(3){ animation-delay:.12s; } .kpi:nth-child(4){ animation-delay:.17s; }
+  .kpi-label{ font-size:11.5px; text-transform:uppercase; letter-spacing:.07em; color:var(--ink-faint); font-weight:600; }
+  .kpi-value{ font-family:var(--font-mono); font-size:24px; font-weight:600; margin-top:8px; color:var(--forest-deep); }
+  .kpi-value small{ font-size:13px; font-weight:500; color:var(--ink-soft); }
+  .kpi-note{ font-size:12px; color:var(--ink-soft); margin-top:4px; }
+  .kpi-note.up{ color:var(--forest); } .kpi-note.down{ color:var(--coral); }
+
+  /* ============ DASHBOARD GRID ============ */
+  .dash-grid{ display:grid; grid-template-columns:1fr; gap:18px; }
+  @media (min-width:1024px){ .dash-grid{ grid-template-columns:1.6fr 1fr; } }
+  .stack{ display:flex; flex-direction:column; gap:18px; }
+
+  /* ============ CHARTS ============ */
+  .chart-svg{ width:100%; height:auto; display:block; }
+  .chart-svg text.chart-label{ font-family:var(--font-mono); font-size:9.5px; fill:var(--ink-faint); }
+  .chart-svg text.chart-val{ font-family:var(--font-mono); font-size:9px; fill:var(--ink-soft); }
+  .legend{ display:flex; gap:16px; margin-top:6px; flex-wrap:wrap; }
+  .legend-item{ display:flex; align-items:center; gap:6px; font-size:11.5px; color:var(--ink-soft); }
+  .legend-dot{ width:9px; height:9px; border-radius:2px; flex:none; }
+
+  /* ============ LISTS (activity / due) ============ */
+  .list-row{ display:flex; align-items:flex-start; gap:12px; padding:11px 0; border-bottom:1px solid var(--line); }
+  .list-row:last-child{ border-bottom:none; }
+  .list-dot{ width:8px; height:8px; border-radius:50%; margin-top:6px; flex:none; }
+  .list-row .body{ flex:1; min-width:0; }
+  .list-row .title-line{ font-size:13.5px; font-weight:600; color:var(--ink); }
+  .list-row .sub-line{ font-size:12px; color:var(--ink-soft); margin-top:2px; }
+  .list-row .meta{ font-family:var(--font-mono); font-size:11px; color:var(--ink-faint); white-space:nowrap; flex:none; }
+  .empty-state{ text-align:center; padding:26px 10px; color:var(--ink-soft); }
+  .empty-state .et{ font-family:var(--font-display); font-size:15px; color:var(--ink); margin-bottom:4px; }
+  .empty-state p{ font-size:12.5px; margin:0; }
+
+  /* ============ TOOLBAR (list pages) ============ */
+  .toolbar{ display:flex; gap:10px; align-items:center; margin-bottom:16px; flex-wrap:wrap; }
+  .search-input{
+    flex:1; min-width:180px;
+    background:var(--paper-raised); border:1px solid var(--line); border-radius:999px;
+    padding:9px 16px; font-size:13.5px; color:var(--ink);
+  }
+  .search-input:focus{ border-color:var(--forest); }
+  .btn-primary{
+    background:var(--forest); color:#fff; border:none; padding:9px 18px; border-radius:999px;
+    font-size:13.5px; font-weight:600; display:inline-flex; align-items:center; gap:7px; white-space:nowrap;
+  }
+  .btn-primary:hover{ background:var(--forest-deep); }
+  .btn-primary svg{ width:15px; height:15px; }
+  .count-pill{ font-family:var(--font-mono); font-size:12px; color:var(--ink-soft); background:var(--forest-tint); padding:5px 11px; border-radius:999px; }
+
+  /* ============ TABLE / LEDGER ============ */
+  table.ledger{ width:100%; border-collapse:collapse; }
+  table.ledger thead th{
+    text-align:left; font-size:10.5px; text-transform:uppercase; letter-spacing:.07em;
+    color:var(--ink-faint); font-weight:600; padding:0 10px 10px; border-bottom:1px solid var(--line-strong);
+  }
+  table.ledger tbody tr{ cursor:pointer; transition:background .12s ease; }
+  table.ledger tbody tr:hover{ background:var(--forest-tint); }
+  table.ledger tbody td{ padding:12px 10px; border-bottom:1px solid var(--line); font-size:13.5px; vertical-align:middle; }
+  table.ledger tbody tr:last-child td{ border-bottom:none; }
+  .cell-strong{ font-weight:600; }
+  .cell-mono{ font-family:var(--font-mono); font-size:12.5px; }
+
+  @media (max-width:640px){
+    table.ledger thead{ display:none; }
+    table.ledger, table.ledger tbody, table.ledger tr, table.ledger td{ display:block; width:100%; }
+    table.ledger tr{
+      margin-bottom:12px; border:1px solid var(--line); border-radius:var(--radius-m);
+      padding:12px 14px; background:var(--paper-raised);
+    }
+    table.ledger td{
+      display:flex; justify-content:space-between; align-items:center; gap:10px;
+      padding:6px 0; border:none !important; text-align:right;
+    }
+    table.ledger td::before{
+      content:attr(data-label); font-size:11px; text-transform:uppercase; letter-spacing:.05em;
+      color:var(--ink-faint); font-weight:600; text-align:left;
+    }
+  }
+
+  /* ============ BADGES ============ */
+  .badge{ display:inline-flex; align-items:center; gap:5px; padding:3px 10px; border-radius:999px; font-size:11.5px; font-weight:600; white-space:nowrap; }
+  .badge-forest{ background:var(--forest-tint); color:var(--forest-deep); }
+  .badge-amber{ background:var(--amber-tint); color:#6B4A16; }
+  .badge-coral{ background:var(--coral-tint); color:#7C2E1B; }
+  .tier-dot{ width:8px; height:8px; border-radius:50%; display:inline-block; margin-right:6px; }
+
+  /* ============ FORMS ============ */
+  .form-grid{ display:grid; grid-template-columns:1fr; gap:14px; }
+  @media (min-width:520px){ .form-grid.two{ grid-template-columns:1fr 1fr; } }
+  .field label{ display:block; font-size:12px; font-weight:600; color:var(--ink-soft); margin-bottom:6px; }
+  .field input, .field select, .field textarea{
+    width:100%; background:var(--paper); border:1px solid var(--line-strong); border-radius:var(--radius-s);
+    padding:10px 12px; color:var(--ink);
+  }
+  .field input:focus, .field select:focus, .field textarea:focus{ border-color:var(--forest); }
+  .field textarea{ resize:vertical; min-height:70px; }
+  .form-actions{ display:flex; justify-content:space-between; align-items:center; margin-top:20px; gap:10px; flex-wrap:wrap; }
+  .btn-secondary{ background:transparent; border:1px solid var(--line-strong); color:var(--ink-soft); padding:9px 16px; border-radius:999px; font-size:13px; font-weight:600; }
+  .btn-export{
+    background:transparent; border:1px solid var(--line-strong); color:var(--forest-deep);
+    padding:9px 16px; border-radius:999px; font-size:13px; font-weight:600;
+    display:inline-flex; align-items:center; gap:7px; white-space:nowrap;
+  }
+  .btn-export:hover{ background:var(--forest-tint); border-color:var(--forest); }
+  .btn-export svg{ width:15px; height:15px; flex:none; }
+  .export-menu{ display:flex; flex-direction:column; gap:8px; }
+  .export-option{
+    display:flex; align-items:center; justify-content:space-between; gap:12px;
+    border:1px solid var(--line); border-radius:var(--radius-m); padding:14px 16px;
+    background:var(--paper-raised); text-align:left; width:100%;
+  }
+  .export-option:hover{ border-color:var(--forest); background:var(--forest-tint); }
+  .export-option .eo-title{ font-weight:600; font-size:14px; color:var(--ink); }
+  .export-option .eo-sub{ font-size:12px; color:var(--ink-soft); margin-top:2px; }
+  .export-option svg{ width:18px; height:18px; flex:none; color:var(--forest); }
+  .btn-danger{ background:transparent; border:none; color:var(--coral); font-size:13px; font-weight:600; padding:9px 6px; }
+
+  /* Targets tab settings card */
+  .progress-row{ margin-bottom:16px; }
+  .progress-row .pr-top{ display:flex; justify-content:space-between; font-size:12.5px; margin-bottom:6px; }
+  .progress-row .pr-top .lab{ color:var(--ink-soft); font-weight:600; }
+  .progress-row .pr-top .val{ font-family:var(--font-mono); color:var(--ink); }
+  .progress-bar{ height:10px; background:var(--line); border-radius:6px; overflow:hidden; }
+  .progress-fill{ height:100%; border-radius:6px; transition:width .5s ease; }
+
+  /* ============ MODAL ============ */
+  .modal-overlay{
+    position:fixed; inset:0; background:rgba(27,61,52,0.42); backdrop-filter:blur(2px);
+    display:none; align-items:flex-end; justify-content:center; z-index:100; padding:0;
+  }
+  @media (min-width:641px){ .modal-overlay{ align-items:center; padding:24px; } }
+  .modal-overlay.open{ display:flex; }
+  .modal{
+    background:var(--paper); width:100%; max-width:560px; max-height:92vh; overflow-y:auto;
+    border-radius:20px 20px 0 0; padding:22px 20px 24px; box-shadow:0 -8px 40px rgba(0,0,0,0.25);
+    animation:slideUp .28s ease both;
+  }
+  @media (min-width:641px){ .modal{ border-radius:var(--radius-l); padding:26px 28px 28px; box-shadow:0 20px 60px -12px rgba(0,0,0,0.35); } }
+  @keyframes slideUp{ from{ transform:translateY(24px); opacity:0; } to{ transform:translateY(0); opacity:1; } }
+  .modal-head{ display:flex; justify-content:space-between; align-items:center; margin-bottom:18px; }
+  .modal-head h3{ font-family:var(--font-display); font-size:19px; font-weight:600; }
+  .modal-close{ background:none; border:none; color:var(--ink-soft); padding:4px; }
+  .modal-close svg{ width:20px; height:20px; }
+
+  /* ============ CONFIRM ============ */
+  .confirm-text{ font-size:14px; color:var(--ink-soft); margin-bottom:20px; }
+
+  /* ============ TOAST ============ */
+  .toast{
+    position:fixed; left:50%; bottom:88px; transform:translateX(-50%) translateY(20px);
+    background:var(--forest-deep); color:#fff; padding:10px 20px; border-radius:999px; font-size:13px;
+    opacity:0; pointer-events:none; transition:opacity .25s ease, transform .25s ease; z-index:200;
+    box-shadow:0 8px 24px rgba(0,0,0,0.25);
+  }
+  @media (min-width:641px){ .toast{ bottom:28px; } }
+  .toast.show{ opacity:1; transform:translateX(-50%) translateY(0); }
+
+  /* ============ BOTTOM NAV (mobile) ============ */
+  .bottom-nav{
+    display:flex; position:fixed; bottom:0; left:0; right:0; z-index:50;
+    background:var(--forest-deep); padding:6px 4px calc(6px + env(safe-area-inset-bottom));
+    border-top:1px solid rgba(237,239,231,0.1);
+  }
+  @media (min-width:641px){ .bottom-nav{ display:none; } }
+  .bn-btn{
+    flex:1; background:none; border:none; color:#9AA394; display:flex; flex-direction:column; align-items:center;
+    gap:3px; padding:7px 2px; border-radius:10px; font-size:9.5px; font-weight:600;
+  }
+  .bn-btn svg{ width:19px; height:19px; }
+  .bn-btn.active{ color:var(--amber); }
+
+  /* ============ FAB ============ */
+  .fab{
+    display:flex; position:fixed; right:18px; bottom:78px; z-index:60;
+    width:52px; height:52px; border-radius:50%; background:var(--amber); color:var(--forest-deep);
+    border:none; align-items:center; justify-content:center; box-shadow:0 10px 24px -6px rgba(193,134,47,0.55);
+  }
+  @media (min-width:641px){ .fab{ bottom:24px; } }
+  @media (min-width:1024px){ .fab{ display:none; } }
+  .fab svg{ width:24px; height:24px; }
+
+  .visually-hidden{ position:absolute; width:1px; height:1px; overflow:hidden; clip:rect(0,0,0,0); }
+</style>
+</head>
+<body>
+
+<div class="app" id="app">
+
+  <!-- SIDEBAR -->
+  <aside class="sidebar">
+    <div class="brand">
+      <div class="brand-mark">TL</div>
+      <div class="brand-text">
+        <div class="name">Territory Ledger</div>
+        <div class="sub">Chivita Sales Tracker</div>
+      </div>
+    </div>
+
+    <div class="rep-card" id="repCard">
+      <div class="rep-name" id="repNameLabel">—</div>
+      <div class="rep-territory" id="repTerritoryLabel">—</div>
+      <div class="rep-date" id="repDateLabel">—</div>
+    </div>
+
+    <nav class="nav" id="sideNav">
+      <button class="nav-btn" data-tab="dashboard" title="Dashboard">
+        <svg viewBox="0 0 24 24" fill="none" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7.5" height="7.5" rx="1.6"/><rect x="13.5" y="3" width="7.5" height="7.5" rx="1.6"/><rect x="3" y="13.5" width="7.5" height="7.5" rx="1.6"/><rect x="13.5" y="13.5" width="7.5" height="7.5" rx="1.6"/></svg>
+        <span class="nav-label">Dashboard</span>
+      </button>
+      <button class="nav-btn" data-tab="calls" title="Call Log">
+        <svg viewBox="0 0 24 24" fill="none" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M9 4h6a1 1 0 0 1 1 1v1H8V5a1 1 0 0 1 1-1Z"/><rect x="5" y="6" width="14" height="15" rx="2.2"/><path d="M8.5 13l2.3 2.3L15.5 10.6"/></svg>
+        <span class="nav-label">Call Log</span>
+      </button>
+      <button class="nav-btn" data-tab="orders" title="Orders">
+        <svg viewBox="0 0 24 24" fill="none" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l8 4.4v9.2L12 21l-8-4.4V7.4L12 3Z"/><path d="M4.4 7.4L12 12l7.6-4.6"/><path d="M12 12v9"/></svg>
+        <span class="nav-label">Orders</span>
+      </button>
+      <button class="nav-btn" data-tab="targets" title="Targets">
+        <svg viewBox="0 0 24 24" fill="none" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8.2"/><circle cx="12" cy="12" r="4.6"/><circle cx="12" cy="12" r="1"/></svg>
+        <span class="nav-label">Targets</span>
+      </button>
+      <button class="nav-btn" data-tab="clients" title="Clients">
+        <svg viewBox="0 0 24 24" fill="none" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21s-7.2-6.2-7.2-11.2a7.2 7.2 0 0 1 14.4 0C19.2 14.8 12 21 12 21Z"/><circle cx="12" cy="9.8" r="2.6"/></svg>
+        <span class="nav-label">Clients</span>
+      </button>
+      <button class="nav-btn" data-tab="products" title="Products">
+        <svg viewBox="0 0 24 24" fill="none" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8.5V19a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8.5"/><path d="M2.5 8.5h19L19 4H5L2.5 8.5Z"/><path d="M9 12.5a3 3 0 0 0 6 0"/></svg>
+        <span class="nav-label">Products</span>
+      </button>
+    </nav>
+
+    <div class="sidebar-footer">
+      <button class="reset-link" id="sidebarExportBtn" title="Export data">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12"/><path d="M7.5 10.5L12 15l4.5-4.5"/><path d="M4 17.5V19a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-1.5"/></svg>
+        <span class="nav-label">Export data</span>
+      </button>
+      <button class="reset-link" id="resetBtn" title="Clear all data">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18"/><path d="M8 6V4.5A1.5 1.5 0 0 1 9.5 3h5A1.5 1.5 0 0 1 16 4.5V6"/><path d="M19 6l-.8 13.2A2 2 0 0 1 16.2 21H7.8a2 2 0 0 1-2-1.8L5 6"/></svg>
+        <span class="nav-label">Clear all data</span>
+      </button>
+    </div>
+  </aside>
+
+  <!-- TOPBAR -->
+  <header class="topbar">
+    <div class="topbar-title" id="topbarTitle">Dashboard</div>
+    <div class="topbar-right">
+      <div class="topbar-date mono" id="topbarDate">—</div>
+      <button class="btn-new" id="topNewBtn">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>
+        New entry
+      </button>
+    </div>
+  </header>
+
+  <!-- CONTENT -->
+  <main class="content">
+
+    <!-- DASHBOARD -->
+    <section class="tab-panel active" id="tab-dashboard">
+      <div id="sampleBanner"></div>
+
+      <div class="hero">
+        <div class="stamp-wrap" id="stampWrap"></div>
+        <div class="hero-main">
+          <div class="hero-eyebrow" id="heroEyebrow">This month's territory achievement</div>
+          <div class="hero-headline" id="heroHeadline">—</div>
+          <div class="hero-sub" id="heroSub">—</div>
+          <div class="tally">
+            <span class="tally-label" id="tallyLabel">Day —/—</span>
+            <div class="tally-track"><div class="tally-fill" id="tallyFill" style="width:0%"></div></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="kpi-grid" id="kpiGrid"></div>
+
+      <div class="dash-grid">
+        <div class="stack">
+          <div class="card">
+            <div class="section-title">Revenue — target vs. achieved</div>
+            <div class="section-sub">Last 6 months, confirmed and delivered orders</div>
+            <div id="revenueChart"></div>
+            <div class="legend">
+              <div class="legend-item"><span class="legend-dot" style="background:var(--forest)"></span>Achieved</div>
+              <div class="legend-item"><span class="legend-dot" style="background:none;border:1.5px solid var(--line-strong)"></span>Target</div>
+            </div>
+          </div>
+          <div class="card">
+            <div class="section-title">Field calls — last 14 days</div>
+            <div class="section-sub">Retail, distributor and HORECA visits logged</div>
+            <div id="callsChart"></div>
+          </div>
+        </div>
+        <div class="stack">
+          <div class="card">
+            <div class="section-title">Visits due soon</div>
+            <div class="section-sub">By next visit date on file</div>
+            <div id="dueList"></div>
+          </div>
+          <div class="card">
+            <div class="section-title">Recent activity</div>
+            <div class="section-sub">Latest calls and orders</div>
+            <div id="activityList"></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- CALLS -->
+    <section class="tab-panel" id="tab-calls">
+      <div class="toolbar">
+        <input type="text" class="search-input" id="callSearch" placeholder="Search calls by client, product or note…">
+        <span class="count-pill" id="callCount">0 calls</span>
+        <button class="btn-export" id="exportCallsBtn" title="Export calls as CSV">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12"/><path d="M7.5 10.5L12 15l4.5-4.5"/><path d="M4 17.5V19a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-1.5"/></svg>
+          Export
+        </button>
+        <button class="btn-primary" id="addCallBtn">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>
+          Log a call
+        </button>
+      </div>
+      <div class="card" style="padding:6px 14px 14px;">
+        <div id="callsTableWrap"></div>
+      </div>
+    </section>
+
+    <!-- ORDERS -->
+    <section class="tab-panel" id="tab-orders">
+      <div class="toolbar">
+        <input type="text" class="search-input" id="orderSearch" placeholder="Search orders by client or product…">
+        <span class="count-pill" id="orderCount">0 orders</span>
+        <button class="btn-export" id="exportOrdersBtn" title="Export orders as CSV">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12"/><path d="M7.5 10.5L12 15l4.5-4.5"/><path d="M4 17.5V19a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-1.5"/></svg>
+          Export
+        </button>
+        <button class="btn-primary" id="addOrderBtn">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>
+          Record order
+        </button>
+      </div>
+      <div class="card" style="padding:6px 14px 14px;">
+        <div id="ordersTableWrap"></div>
+      </div>
+    </section>
+
+    <!-- TARGETS -->
+    <section class="tab-panel" id="tab-targets">
+      <div class="dash-grid">
+        <div class="stack">
+          <div class="card">
+            <div class="section-title">This month's progress</div>
+            <div class="section-sub">Tracked against the targets set below</div>
+            <div id="targetProgress"></div>
+          </div>
+          <div class="card">
+            <div class="section-title">Revenue by month</div>
+            <div class="section-sub">Last 6 months against your current target</div>
+            <div id="targetChart"></div>
+          </div>
+        </div>
+        <div class="card">
+          <div class="section-title">Rep &amp; target settings</div>
+          <div class="section-sub">Used across the dashboard and reports</div>
+          <form id="targetsForm">
+            <div class="form-grid two">
+              <div class="field"><label for="tf-name">Rep name</label><input id="tf-name" name="name" type="text" required></div>
+              <div class="field"><label for="tf-territory">Territory</label><input id="tf-territory" name="territory" type="text" required></div>
+              <div class="field"><label for="tf-currency">Currency</label>
+                <select id="tf-currency" name="currency">
+                  <option value="₦">₦ — Naira</option>
+                  <option value="$">$ — Dollar</option>
+                  <option value="£">£ — Pound</option>
+                  <option value="€">€ — Euro</option>
+                  <option value="KSh">KSh — Shilling</option>
+                  <option value="R">R — Rand</option>
+                  <option value="GH₵">GH₵ — Cedi</option>
+                  <option value="₹">₹ — Rupee</option>
+                </select>
+              </div>
+              <div class="field"><label for="tf-value">Monthly revenue target</label><input id="tf-value" name="monthlyValueTarget" type="number" min="0" step="1" required></div>
+              <div class="field"><label for="tf-calls">Monthly call target</label><input id="tf-calls" name="monthlyCallTarget" type="number" min="0" step="1" required></div>
+            </div>
+            <div class="form-actions">
+              <span></span>
+              <button type="submit" class="btn-primary">Save settings</button>
+            </div>
+          </form>
+        </div>
+      </div>
+    </section>
+
+    <!-- CLIENTS -->
+    <section class="tab-panel" id="tab-clients">
+      <div class="toolbar">
+        <input type="text" class="search-input" id="clientSearch" placeholder="Search clients by name or specialty…">
+        <span class="count-pill" id="clientCount">0 clients</span>
+        <button class="btn-export" id="exportClientsBtn" title="Export clients as CSV">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12"/><path d="M7.5 10.5L12 15l4.5-4.5"/><path d="M4 17.5V19a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-1.5"/></svg>
+          Export
+        </button>
+        <button class="btn-primary" id="addClientBtn">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>
+          Add client
+        </button>
+      </div>
+      <div class="card" style="padding:6px 14px 14px;">
+        <div id="clientsTableWrap"></div>
+      </div>
+    </section>
+
+    <!-- PRODUCTS -->
+    <section class="tab-panel" id="tab-products">
+      <div class="toolbar">
+        <input type="text" class="search-input" id="productSearch" placeholder="Search products by name or flavour…">
+        <span class="count-pill" id="productCount">0 lines</span>
+      </div>
+      <div id="productGrid" class="product-grid"></div>
+    </section>
+
+  </main>
+
+  <!-- BOTTOM NAV -->
+  <nav class="bottom-nav" id="bottomNav">
+    <button class="bn-btn" data-tab="dashboard">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7.5" height="7.5" rx="1.6"/><rect x="13.5" y="3" width="7.5" height="7.5" rx="1.6"/><rect x="3" y="13.5" width="7.5" height="7.5" rx="1.6"/><rect x="13.5" y="13.5" width="7.5" height="7.5" rx="1.6"/></svg>
+      Home
+    </button>
+    <button class="bn-btn" data-tab="calls">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 4h6a1 1 0 0 1 1 1v1H8V5a1 1 0 0 1 1-1Z"/><rect x="5" y="6" width="14" height="15" rx="2.2"/><path d="M8.5 13l2.3 2.3L15.5 10.6"/></svg>
+      Calls
+    </button>
+    <button class="bn-btn" data-tab="orders">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l8 4.4v9.2L12 21l-8-4.4V7.4L12 3Z"/><path d="M4.4 7.4L12 12l7.6-4.6"/><path d="M12 12v9"/></svg>
+      Orders
+    </button>
+    <button class="bn-btn" data-tab="targets">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8.2"/><circle cx="12" cy="12" r="4.6"/><circle cx="12" cy="12" r="1"/></svg>
+      Targets
+    </button>
+    <button class="bn-btn" data-tab="clients">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21s-7.2-6.2-7.2-11.2a7.2 7.2 0 0 1 14.4 0C19.2 14.8 12 21 12 21Z"/><circle cx="12" cy="9.8" r="2.6"/></svg>
+      Clients
+    </button>
+    <button class="bn-btn" data-tab="products">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8.5V19a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8.5"/><path d="M2.5 8.5h19L19 4H5L2.5 8.5Z"/><path d="M9 12.5a3 3 0 0 0 6 0"/></svg>
+      Products
+    </button>
+  </nav>
+
+  <!-- FAB -->
+  <button class="fab" id="fabBtn" aria-label="Add new entry">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>
+  </button>
+</div>
+
+<!-- MODAL -->
+<div class="modal-overlay" id="modalOverlay">
+  <div class="modal">
+    <div class="modal-head">
+      <h3 id="modalTitle">—</h3>
+      <button class="modal-close" id="modalCloseBtn" aria-label="Close">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>
+      </button>
+    </div>
+    <div id="modalBody"></div>
+  </div>
+</div>
+
+<datalist id="clientNameList"></datalist>
+<datalist id="productNameList"></datalist>
+
+<div class="toast" id="toast"></div>
+
+<script>
+(function(){
+  "use strict";
+
+  /* ============== STATE ============== */
+  var state = {
+    profile:{ name:'', territory:'', currency:'₦', monthlyValueTarget:0, monthlyCallTarget:0 },
+    calls:[], orders:[], clients:[],
+    activeTab:'dashboard'
+  };
+
+  var CALL_TYPES = ['Order Visit','Merchandising','Sample Drop','Follow-up','Cold Call'];
+  var CLIENT_TYPES = ['Supermarket','Retail Store','Distributor','Wholesaler','HORECA','Open Market'];
+  var OUTCOMES = ['Positive','Neutral','Negative'];
+  var ORDER_STATUSES = ['Pending','Confirmed','Delivered'];
+  var TIERS = ['A','B','C'];
+
+  var PRODUCT_LINES = [
+    { name:'Chivita 100% Fruit Juice', desc:'100% pure fruit juice — no added sugar, preservatives or artificial colour.', flavors:['Real Orange','Real Apple','Real Pineapple','Orange Pineapple','Orange Mango','Red Grape'], packs:['180ml','200ml','315ml','1L'] },
+    { name:'Chivita Active', desc:'Fruit-and-vegetable blends enriched with Vitamin C.', flavors:['Carrot & Orange','Citrus Zest'], packs:['Multiple pack sizes'] },
+    { name:'Chivita Exotic', desc:'Tropical nectar blends.', flavors:['Pineapple & Coconut'], packs:['Multiple pack sizes'] },
+    { name:'Chivita Ice Tea', desc:'Ready-to-drink iced tea made with real tea extract and fruit flavour.', flavors:['Lemon','Peach','Mango'], packs:['Multiple pack sizes'] },
+    { name:'Happy Hour by Chivita', desc:'Refreshing still fruit drinks.', flavors:['Orange Safari','Totally Tropical','Peach Pop','Chapman','Guava Cheer'], packs:['150ml','180ml','315ml','500ml','1L'] },
+    { name:'Chivita Juices PET', desc:'The Chivita range in shelf-stable PET bottles for on-the-go and chiller placement.', flavors:['Orange','Pineapple','Mixed Fruit'], packs:['Multiple pack sizes'] }
+  ];
+  function productFlatList(){
+    var out = [];
+    PRODUCT_LINES.forEach(function(line){
+      line.flavors.forEach(function(f){ out.push(line.name+' — '+f); });
+    });
+    return out;
+  }
+
+  /* ============== STORAGE HELPERS ============== */
+  function safeGet(key){
+    return window.storage.get(key,false).then(function(r){ return r; }).catch(function(){ return null; });
+  }
+  function safeSet(key,value){
+    return window.storage.set(key,value,false).catch(function(e){ console.error('storage set failed',key,e); return null; });
+  }
+
+  function loadJSON(res,fallback){
+    if(!res || typeof res.value === 'undefined') return fallback;
+    try{ return JSON.parse(res.value); }catch(e){ return fallback; }
+  }
+
+  function defaultProfile(){
+    return { name:'Ada Obi', territory:'Lagos Mainland', currency:'₦', monthlyValueTarget:3000000, monthlyCallTarget:120 };
+  }
+
+  function isoDaysAgo(n){
+    var d = new Date(); d.setDate(d.getDate()-n);
+    return d.toISOString().slice(0,10);
+  }
+  function isoDaysAhead(n){
+    var d = new Date(); d.setDate(d.getDate()+n);
+    return d.toISOString().slice(0,10);
+  }
+
+  function sampleClients(){
+    return [
+      { id:'s1', sample:true, name:'Shoprite — Ikeja City Mall', type:'Supermarket', specialty:'Chilled beverages aisle', tier:'A', phone:'0803 000 1122', address:'Ikeja City Mall, Ikeja', nextVisitDue: isoDaysAhead(2) },
+      { id:'s2', sample:true, name:'Mama Nkechi Provisions', type:'Retail Store', specialty:'Neighbourhood store', tier:'B', phone:'0805 220 4471', address:'Allen Avenue, Ikeja', nextVisitDue: isoDaysAhead(6) },
+      { id:'s3', sample:true, name:'JEG Beverages Distribution', type:'Distributor', specialty:'Lagos Mainland distributor', tier:'A', phone:'0701 998 2231', address:'Oshodi, Lagos', nextVisitDue: isoDaysAhead(-1) },
+      { id:'s4', sample:true, name:'The Sunset Lounge', type:'HORECA', specialty:'Bar & lounge', tier:'B', phone:'0812 330 0091', address:'Surulere', nextVisitDue: isoDaysAhead(11) }
+    ];
+  }
+  function sampleCalls(){
+    return [
+      { id:'c1', sample:true, date:isoDaysAgo(1), clientName:'Shoprite — Ikeja City Mall', clientType:'Supermarket', callType:'Merchandising', productsDetailed:'Chivita 100% — Real Orange 1L, Happy Hour — Peach Pop 150ml', samplesGiven:'8', outcome:'Positive', notes:'Secured an extra chiller facing for the Real Orange 1L.' },
+      { id:'c2', sample:true, date:isoDaysAgo(2), clientName:'JEG Beverages Distribution', clientType:'Distributor', callType:'Order Visit', productsDetailed:'Chivita 100% — Real Orange 1L, Happy Hour — Orange Safari', samplesGiven:'0', outcome:'Positive', notes:'Confirmed reorder for next week.' },
+      { id:'c3', sample:true, date:isoDaysAgo(3), clientName:'Mama Nkechi Provisions', clientType:'Retail Store', callType:'Sample Drop', productsDetailed:'Happy Hour — Totally Tropical', samplesGiven:'12', outcome:'Neutral', notes:'Wants a smaller carton size for slower-moving stock.' },
+      { id:'c4', sample:true, date:isoDaysAgo(5), clientName:'The Sunset Lounge', clientType:'HORECA', callType:'Merchandising', productsDetailed:'Chivita Ice Tea — Peach, Chivita Active — Citrus Zest', samplesGiven:'0', outcome:'Neutral', notes:'Reviewing their drinks menu for next quarter.' },
+      { id:'c5', sample:true, date:isoDaysAgo(8), clientName:'Shoprite — Ikeja City Mall', clientType:'Supermarket', callType:'Follow-up', productsDetailed:'Chivita 100% — Real Orange 1L', samplesGiven:'4', outcome:'Positive', notes:'' }
+    ];
+  }
+  function sampleOrders(){
+    return [
+      { id:'o1', sample:true, date:isoDaysAgo(2), clientName:'JEG Beverages Distribution', product:'Chivita 100% — Real Orange 1L (carton)', quantity:'40', unitValue:'8500', totalValue:340000, status:'Confirmed' },
+      { id:'o2', sample:true, date:isoDaysAgo(6), clientName:'Shoprite — Ikeja City Mall', product:'Happy Hour — Peach Pop 150ml (carton)', quantity:'25', unitValue:'6200', totalValue:155000, status:'Delivered' },
+      { id:'o3', sample:true, date:isoDaysAgo(10), clientName:'Mama Nkechi Provisions', product:'Happy Hour — Totally Tropical 150ml (carton)', quantity:'10', unitValue:'6200', totalValue:62000, status:'Pending' }
+    ];
+  }
+
+  /* ============== LOAD / SAVE ============== */
+  function init(){
+    Promise.all([ safeGet('seeded'), safeGet('profile'), safeGet('calls'), safeGet('orders'), safeGet('clients') ])
+      .then(function(results){
+        var seeded = results[0];
+        if(!seeded){
+          state.profile = defaultProfile();
+          state.clients = sampleClients();
+          state.calls = sampleCalls();
+          state.orders = sampleOrders();
+          return Promise.all([
+            safeSet('profile', JSON.stringify(state.profile)),
+            safeSet('calls', JSON.stringify(state.calls)),
+            safeSet('orders', JSON.stringify(state.orders)),
+            safeSet('clients', JSON.stringify(state.clients)),
+            safeSet('seeded','true')
+          ]);
+        } else {
+          state.profile = loadJSON(results[1], defaultProfile());
+          state.calls = loadJSON(results[2], []);
+          state.orders = loadJSON(results[3], []);
+          state.clients = loadJSON(results[4], []);
+        }
+      })
+      .catch(function(e){
+        console.error('init failed, using in-memory defaults', e);
+        state.profile = defaultProfile();
+        state.clients = sampleClients();
+        state.calls = sampleCalls();
+        state.orders = sampleOrders();
+      })
+      .then(function(){ renderAll(); });
+  }
+
+  function saveProfile(){ return safeSet('profile', JSON.stringify(state.profile)); }
+  function saveCalls(){ return safeSet('calls', JSON.stringify(state.calls)); }
+  function saveOrders(){ return safeSet('orders', JSON.stringify(state.orders)); }
+  function saveClients(){ return safeSet('clients', JSON.stringify(state.clients)); }
+
+  /* ============== UTIL ============== */
+  function uid(){ return 'id_'+Date.now().toString(36)+'_'+Math.random().toString(36).slice(2,8); }
+  function escapeHtml(str){
+    return String(str==null?'':str).replace(/[&<>"']/g, function(c){
+      return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];
+    });
+  }
+  function fmtMoney(n){
+    var num = Number(n||0);
+    return state.profile.currency + num.toLocaleString('en-US', { maximumFractionDigits:0 });
+  }
+  function fmtDate(iso){
+    if(!iso) return '—';
+    var d = new Date(iso+'T00:00:00');
+    if(isNaN(d)) return iso;
+    return d.toLocaleDateString('en-US', { month:'short', day:'numeric', year:'numeric' });
+  }
+  function fmtDateShort(iso){
+    var d = new Date(iso+'T00:00:00');
+    if(isNaN(d)) return iso;
+    return d.toLocaleDateString('en-US', { month:'short', day:'numeric' });
+  }
+  function todayISO(){ return new Date().toISOString().slice(0,10); }
+  function monthKey(iso){ return (iso||'').slice(0,7); }
+  function currentMonthKey(){ return todayISO().slice(0,7); }
+  function daysInMonth(y,m){ return new Date(y, m+1, 0).getDate(); }
+  function toast(msg){
+    var t = document.getElementById('toast');
+    t.textContent = msg;
+    t.classList.add('show');
+    clearTimeout(t._timer);
+    t._timer = setTimeout(function(){ t.classList.remove('show'); }, 2400);
+  }
+
+  /* ============== NAV / TABS ============== */
+  function setTab(tab){
+    state.activeTab = tab;
+    document.querySelectorAll('.tab-panel').forEach(function(p){ p.classList.toggle('active', p.id === 'tab-'+tab); });
+    document.querySelectorAll('.nav-btn').forEach(function(b){ b.classList.toggle('active', b.dataset.tab === tab); });
+    document.querySelectorAll('.bn-btn').forEach(function(b){ b.classList.toggle('active', b.dataset.tab === tab); });
+    var titles = { dashboard:'Dashboard', calls:'Call Log', orders:'Orders', targets:'Targets', clients:'Clients', products:'Products' };
+    document.getElementById('topbarTitle').textContent = titles[tab] || 'Dashboard';
+    var newBtnLabels = { dashboard:'Log a call', calls:'Log a call', orders:'Record order', targets:'Log a call', clients:'Add client', products:'Log a call' };
+    document.getElementById('topNewBtn').lastChild.textContent = ' ' + (newBtnLabels[tab] || 'New entry');
+    window.scrollTo({ top:0, behavior:'auto' });
+  }
+
+  document.querySelectorAll('.nav-btn, .bn-btn').forEach(function(btn){
+    btn.addEventListener('click', function(){ setTab(btn.dataset.tab); });
+  });
+  document.getElementById('topNewBtn').addEventListener('click', function(){ contextualAdd(); });
+  document.getElementById('fabBtn').addEventListener('click', function(){ contextualAdd(); });
+  function contextualAdd(){
+    if(state.activeTab === 'orders') openOrderModal();
+    else if(state.activeTab === 'clients') openClientModal();
+    else openCallModal();
+  }
+
+  /* ============== MODAL ============== */
+  var modalOverlay = document.getElementById('modalOverlay');
+  var modalTitle = document.getElementById('modalTitle');
+  var modalBody = document.getElementById('modalBody');
+
+  function openModal(title, bodyHtml){
+    modalTitle.textContent = title;
+    modalBody.innerHTML = bodyHtml;
+    modalOverlay.classList.add('open');
+  }
+  function closeModal(){
+    modalOverlay.classList.remove('open');
+    modalBody.innerHTML = '';
+  }
+  document.getElementById('modalCloseBtn').addEventListener('click', closeModal);
+  modalOverlay.addEventListener('click', function(e){ if(e.target === modalOverlay) closeModal(); });
+  document.addEventListener('keydown', function(e){ if(e.key === 'Escape') closeModal(); });
+
+  function openConfirm(message, onYes){
+    openModal('Please confirm', ''+
+      '<p class="confirm-text">'+escapeHtml(message)+'</p>'+
+      '<div class="form-actions">'+
+        '<button type="button" class="btn-secondary" id="confirmNo">Cancel</button>'+
+        '<button type="button" class="btn-primary" id="confirmYes" style="background:var(--coral)">Yes, continue</button>'+
+      '</div>');
+    document.getElementById('confirmNo').addEventListener('click', closeModal);
+    document.getElementById('confirmYes').addEventListener('click', function(){ closeModal(); onYes(); });
+  }
+
+  function clientOptionsHtml(){
+    return state.clients.map(function(c){ return '<option value="'+escapeHtml(c.name)+'">'; }).join('');
+  }
+  function refreshClientDatalist(){
+    document.getElementById('clientNameList').innerHTML = clientOptionsHtml();
+  }
+  function refreshProductDatalist(){
+    document.getElementById('productNameList').innerHTML = productFlatList().map(function(p){ return '<option value="'+escapeHtml(p)+'">'; }).join('');
+  }
+
+  function selectOptions(list, current){
+    return list.map(function(v){ return '<option value="'+v+'"'+(v===current?' selected':'')+'>'+v+'</option>'; }).join('');
+  }
+
+  /* ---- CALL MODAL ---- */
+  function openCallModal(existingId){
+    var existing = existingId ? state.calls.find(function(c){ return c.id===existingId; }) : null;
+    var html = ''+
+      '<form id="entityForm">'+
+        '<div class="form-grid two">'+
+          '<div class="field"><label>Date</label><input type="date" name="date" required value="'+(existing?existing.date:todayISO())+'"></div>'+
+          '<div class="field"><label>Outlet / customer</label><input type="text" name="clientName" list="clientNameList" required value="'+escapeHtml(existing?existing.clientName:'')+'" placeholder="e.g. Shoprite — Ikeja City Mall"></div>'+
+          '<div class="field"><label>Outlet type</label><select name="clientType">'+selectOptions(CLIENT_TYPES, existing?existing.clientType:'Supermarket')+'</select></div>'+
+          '<div class="field"><label>Call type</label><select name="callType">'+selectOptions(CALL_TYPES, existing?existing.callType:'Order Visit')+'</select></div>'+
+          '<div class="field"><label>Products discussed</label><input type="text" name="productsDetailed" list="productNameList" value="'+escapeHtml(existing?existing.productsDetailed:'')+'" placeholder="e.g. Chivita 100% — Real Orange"></div>'+
+          '<div class="field"><label>Samples given</label><input type="number" min="0" name="samplesGiven" value="'+(existing?existing.samplesGiven:'0')+'"></div>'+
+          '<div class="field"><label>Outcome</label><select name="outcome">'+selectOptions(OUTCOMES, existing?existing.outcome:'Positive')+'</select></div>'+
+        '</div>'+
+        '<div class="field" style="margin-top:14px;"><label>Notes</label><textarea name="notes" placeholder="What was discussed, objections, next step…">'+escapeHtml(existing?existing.notes:'')+'</textarea></div>'+
+        '<div class="form-actions">'+
+          (existing ? '<button type="button" class="btn-danger" id="deleteEntityBtn">Delete call</button>' : '<span></span>')+
+          '<button type="submit" class="btn-primary">'+(existing?'Save changes':'Log call')+'</button>'+
+        '</div>'+
+      '</form>';
+    openModal(existing?'Edit call':'Log a call', html);
+    refreshClientDatalist();
+    document.getElementById('entityForm').addEventListener('submit', function(e){
+      e.preventDefault();
+      var fd = new FormData(e.target);
+      var obj = Object.fromEntries(fd.entries());
+      obj.samplesGiven = String(Number(obj.samplesGiven||0));
+      if(existing){
+        Object.assign(existing, obj);
+      } else {
+        obj.id = uid();
+        state.calls.unshift(obj);
+      }
+      saveCalls().then(function(){ closeModal(); renderAll(); toast(existing?'Call updated':'Call logged'); });
+    });
+    if(existing){
+      document.getElementById('deleteEntityBtn').addEventListener('click', function(){
+        openConfirm('Delete this call from '+existing.clientName+' on '+fmtDate(existing.date)+'? This can\'t be undone.', function(){
+          state.calls = state.calls.filter(function(c){ return c.id !== existing.id; });
+          saveCalls().then(function(){ renderAll(); toast('Call deleted'); });
+        });
+      });
+    }
+  }
+
+  /* ---- ORDER MODAL ---- */
+  function openOrderModal(existingId){
+    var existing = existingId ? state.orders.find(function(o){ return o.id===existingId; }) : null;
+    var html = ''+
+      '<form id="entityForm">'+
+        '<div class="form-grid two">'+
+          '<div class="field"><label>Date</label><input type="date" name="date" required value="'+(existing?existing.date:todayISO())+'"></div>'+
+          '<div class="field"><label>Outlet name</label><input type="text" name="clientName" list="clientNameList" required value="'+escapeHtml(existing?existing.clientName:'')+'"></div>'+
+          '<div class="field"><label>Product</label><input type="text" name="product" list="productNameList" required value="'+escapeHtml(existing?existing.product:'')+'" placeholder="e.g. Chivita 100% — Real Orange 1L (carton)"></div>'+
+          '<div class="field"><label>Status</label><select name="status">'+selectOptions(ORDER_STATUSES, existing?existing.status:'Pending')+'</select></div>'+
+          '<div class="field"><label>Quantity</label><input type="number" min="0" name="quantity" required value="'+(existing?existing.quantity:'')+'"></div>'+
+          '<div class="field"><label>Unit value ('+state.profile.currency+')</label><input type="number" min="0" step="0.01" name="unitValue" required value="'+(existing?existing.unitValue:'')+'"></div>'+
+        '</div>'+
+        '<div class="form-actions">'+
+          (existing ? '<button type="button" class="btn-danger" id="deleteEntityBtn">Delete order</button>' : '<span></span>')+
+          '<button type="submit" class="btn-primary">'+(existing?'Save changes':'Record order')+'</button>'+
+        '</div>'+
+      '</form>';
+    openModal(existing?'Edit order':'Record an order', html);
+    refreshClientDatalist();
+    document.getElementById('entityForm').addEventListener('submit', function(e){
+      e.preventDefault();
+      var fd = new FormData(e.target);
+      var obj = Object.fromEntries(fd.entries());
+      obj.totalValue = Number(obj.quantity||0) * Number(obj.unitValue||0);
+      if(existing){
+        Object.assign(existing, obj);
+      } else {
+        obj.id = uid();
+        state.orders.unshift(obj);
+      }
+      saveOrders().then(function(){ closeModal(); renderAll(); toast(existing?'Order updated':'Order recorded'); });
+    });
+    if(existing){
+      document.getElementById('deleteEntityBtn').addEventListener('click', function(){
+        openConfirm('Delete this order for '+existing.clientName+'? This can\'t be undone.', function(){
+          state.orders = state.orders.filter(function(o){ return o.id !== existing.id; });
+          saveOrders().then(function(){ renderAll(); toast('Order deleted'); });
+        });
+      });
+    }
+  }
+
+  /* ---- CLIENT MODAL ---- */
+  function openClientModal(existingId){
+    var existing = existingId ? state.clients.find(function(c){ return c.id===existingId; }) : null;
+    var html = ''+
+      '<form id="entityForm">'+
+        '<div class="form-grid two">'+
+          '<div class="field"><label>Name</label><input type="text" name="name" required value="'+escapeHtml(existing?existing.name:'')+'"></div>'+
+          '<div class="field"><label>Type</label><select name="type">'+selectOptions(CLIENT_TYPES, existing?existing.type:'Supermarket')+'</select></div>'+
+          '<div class="field"><label>Specialty / focus</label><input type="text" name="specialty" value="'+escapeHtml(existing?existing.specialty:'')+'"></div>'+
+          '<div class="field"><label>Tier</label><select name="tier">'+selectOptions(TIERS, existing?existing.tier:'B')+'</select></div>'+
+          '<div class="field"><label>Phone</label><input type="text" name="phone" value="'+escapeHtml(existing?existing.phone:'')+'"></div>'+
+          '<div class="field"><label>Next visit due</label><input type="date" name="nextVisitDue" value="'+(existing?existing.nextVisitDue:isoDaysAhead(7))+'"></div>'+
+        '</div>'+
+        '<div class="field" style="margin-top:14px;"><label>Address</label><input type="text" name="address" value="'+escapeHtml(existing?existing.address:'')+'"></div>'+
+        '<div class="form-actions">'+
+          (existing ? '<button type="button" class="btn-danger" id="deleteEntityBtn">Delete client</button>' : '<span></span>')+
+          '<button type="submit" class="btn-primary">'+(existing?'Save changes':'Add client')+'</button>'+
+        '</div>'+
+      '</form>';
+    openModal(existing?'Edit client':'Add a client', html);
+    document.getElementById('entityForm').addEventListener('submit', function(e){
+      e.preventDefault();
+      var fd = new FormData(e.target);
+      var obj = Object.fromEntries(fd.entries());
+      if(existing){
+        Object.assign(existing, obj);
+      } else {
+        obj.id = uid();
+        state.clients.unshift(obj);
+      }
+      saveClients().then(function(){ closeModal(); renderAll(); toast(existing?'Client updated':'Client added'); });
+    });
+    if(existing){
+      document.getElementById('deleteEntityBtn').addEventListener('click', function(){
+        openConfirm('Remove '+existing.name+' from your client list? This can\'t be undone.', function(){
+          state.clients = state.clients.filter(function(c){ return c.id !== existing.id; });
+          saveClients().then(function(){ renderAll(); toast('Client removed'); });
+        });
+      });
+    }
+  }
+
+  document.getElementById('addCallBtn').addEventListener('click', function(){ openCallModal(); });
+  document.getElementById('addOrderBtn').addEventListener('click', function(){ openOrderModal(); });
+  document.getElementById('addClientBtn').addEventListener('click', function(){ openClientModal(); });
+
+  /* ============== EXPORT (CSV / EXCEL) ============== */
+  function csvEscape(val){
+    var s = String(val==null?'':val);
+    if(/[",\r\n]/.test(s)) s = '"'+s.replace(/"/g,'""')+'"';
+    return s;
+  }
+  function objectsToCSV(arr){
+    if(!arr.length) return '';
+    var headers = Object.keys(arr[0]);
+    var lines = [headers.map(csvEscape).join(',')];
+    arr.forEach(function(row){
+      lines.push(headers.map(function(h){ return csvEscape(row[h]); }).join(','));
+    });
+    return lines.join('\r\n');
+  }
+  function downloadText(content, filename, mime){
+    var blob = new Blob(['\uFEFF'+content], { type:(mime||'text/csv')+';charset=utf-8;' });
+    var url = URL.createObjectURL(blob);
+    var a = document.createElement('a');
+    a.href = url; a.download = filename;
+    document.body.appendChild(a); a.click(); document.body.removeChild(a);
+    setTimeout(function(){ URL.revokeObjectURL(url); }, 1000);
+  }
+
+  function filteredCallsList(){
+    var q = (document.getElementById('callSearch').value||'').toLowerCase().trim();
+    return state.calls.filter(function(c){
+      if(!q) return true;
+      return (c.clientName||'').toLowerCase().indexOf(q)>-1 || (c.productsDetailed||'').toLowerCase().indexOf(q)>-1 || (c.notes||'').toLowerCase().indexOf(q)>-1;
+    }).slice().sort(function(a,b){ return b.date.localeCompare(a.date); });
+  }
+  function filteredOrdersList(){
+    var q = (document.getElementById('orderSearch').value||'').toLowerCase().trim();
+    return state.orders.filter(function(o){
+      if(!q) return true;
+      return (o.clientName||'').toLowerCase().indexOf(q)>-1 || (o.product||'').toLowerCase().indexOf(q)>-1;
+    }).slice().sort(function(a,b){ return b.date.localeCompare(a.date); });
+  }
+  function filteredClientsList(){
+    var q = (document.getElementById('clientSearch').value||'').toLowerCase().trim();
+    return state.clients.filter(function(c){
+      if(!q) return true;
+      return (c.name||'').toLowerCase().indexOf(q)>-1 || (c.specialty||'').toLowerCase().indexOf(q)>-1;
+    }).slice().sort(function(a,b){ return (a.nextVisitDue||'9999').localeCompare(b.nextVisitDue||'9999'); });
+  }
+
+  function callsForSheet(list){
+    return list.map(function(c){
+      return {
+        Date:c.date, Client:c.clientName, 'Client Type':c.clientType, 'Call Type':c.callType,
+        'Products Detailed':c.productsDetailed||'', 'Samples Given':Number(c.samplesGiven||0),
+        Outcome:c.outcome, Notes:c.notes||''
+      };
+    });
+  }
+  function ordersForSheet(list){
+    return list.map(function(o){
+      return {
+        Date:o.date, Client:o.clientName, Product:o.product, Quantity:Number(o.quantity||0),
+        'Unit Value':Number(o.unitValue||0), 'Total Value':Number(o.totalValue||0), Status:o.status
+      };
+    });
+  }
+  function clientsForSheet(list){
+    return list.map(function(c){
+      return {
+        Name:c.name, Type:c.type, Specialty:c.specialty||'', Tier:c.tier,
+        Phone:c.phone||'', Address:c.address||'', 'Next Visit Due':c.nextVisitDue||''
+      };
+    });
+  }
+
+  function exportCallsCSV(){
+    var rows = callsForSheet(filteredCallsList());
+    if(!rows.length){ toast('No calls to export'); return; }
+    downloadText(objectsToCSV(rows), 'calls-'+todayISO()+'.csv');
+    toast('Calls exported');
+  }
+  function exportOrdersCSV(){
+    var rows = ordersForSheet(filteredOrdersList());
+    if(!rows.length){ toast('No orders to export'); return; }
+    downloadText(objectsToCSV(rows), 'orders-'+todayISO()+'.csv');
+    toast('Orders exported');
+  }
+  function exportClientsCSV(){
+    var rows = clientsForSheet(filteredClientsList());
+    if(!rows.length){ toast('No clients to export'); return; }
+    downloadText(objectsToCSV(rows), 'clients-'+todayISO()+'.csv');
+    toast('Clients exported');
+  }
+  function exportAllExcel(){
+    if(typeof XLSX === 'undefined'){
+      toast('Workbook export unavailable right now — try a CSV export instead');
+      return;
+    }
+    var wb = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(callsForSheet(state.calls.slice().sort(function(a,b){return b.date.localeCompare(a.date);}))), 'Calls');
+    XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(ordersForSheet(state.orders.slice().sort(function(a,b){return b.date.localeCompare(a.date);}))), 'Orders');
+    XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(clientsForSheet(state.clients)), 'Clients');
+    XLSX.writeFile(wb, 'territory-ledger-'+todayISO()+'.xlsx');
+    toast('Workbook downloaded');
+  }
+
+  function openExportMenu(){
+    var html = ''+
+      '<div class="export-menu">'+
+        '<button type="button" class="export-option" id="opt-workbook">'+
+          '<div><div class="eo-title">Full workbook (.xlsx)</div><div class="eo-sub">All calls, orders and clients in one Excel file, on separate sheets</div></div>'+
+          '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12"/><path d="M7.5 10.5L12 15l4.5-4.5"/><path d="M4 17.5V19a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-1.5"/></svg>'+
+        '</button>'+
+        '<button type="button" class="export-option" id="opt-calls">'+
+          '<div><div class="eo-title">Call log (.csv)</div><div class="eo-sub">'+state.calls.length+' calls, opens in Excel or Google Sheets</div></div>'+
+          '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12"/><path d="M7.5 10.5L12 15l4.5-4.5"/><path d="M4 17.5V19a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-1.5"/></svg>'+
+        '</button>'+
+        '<button type="button" class="export-option" id="opt-orders">'+
+          '<div><div class="eo-title">Orders (.csv)</div><div class="eo-sub">'+state.orders.length+' orders, opens in Excel or Google Sheets</div></div>'+
+          '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12"/><path d="M7.5 10.5L12 15l4.5-4.5"/><path d="M4 17.5V19a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-1.5"/></svg>'+
+        '</button>'+
+        '<button type="button" class="export-option" id="opt-clients">'+
+          '<div><div class="eo-title">Clients (.csv)</div><div class="eo-sub">'+state.clients.length+' clients, opens in Excel or Google Sheets</div></div>'+
+          '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12"/><path d="M7.5 10.5L12 15l4.5-4.5"/><path d="M4 17.5V19a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-1.5"/></svg>'+
+        '</button>'+
+      '</div>';
+    openModal('Export your data', html);
+    document.getElementById('opt-workbook').addEventListener('click', function(){ exportAllExcel(); closeModal(); });
+    document.getElementById('opt-calls').addEventListener('click', function(){ downloadText(objectsToCSV(callsForSheet(state.calls.slice().sort(function(a,b){return b.date.localeCompare(a.date);}))), 'calls-'+todayISO()+'.csv'); closeModal(); toast('Calls exported'); });
+    document.getElementById('opt-orders').addEventListener('click', function(){ downloadText(objectsToCSV(ordersForSheet(state.orders.slice().sort(function(a,b){return b.date.localeCompare(a.date);}))), 'orders-'+todayISO()+'.csv'); closeModal(); toast('Orders exported'); });
+    document.getElementById('opt-clients').addEventListener('click', function(){ downloadText(objectsToCSV(clientsForSheet(state.clients)), 'clients-'+todayISO()+'.csv'); closeModal(); toast('Clients exported'); });
+  }
+
+  document.getElementById('exportCallsBtn').addEventListener('click', exportCallsCSV);
+  document.getElementById('exportOrdersBtn').addEventListener('click', exportOrdersCSV);
+  document.getElementById('exportClientsBtn').addEventListener('click', exportClientsCSV);
+  document.getElementById('sidebarExportBtn').addEventListener('click', openExportMenu);
+
+  /* ============== RESET / CLEAR SAMPLE ============== */
+  document.getElementById('resetBtn').addEventListener('click', function(){
+    openConfirm('Clear all calls, orders and clients? Your rep and target settings will be kept. This can\'t be undone.', function(){
+      state.calls = []; state.orders = []; state.clients = [];
+      Promise.all([ saveCalls(), saveOrders(), saveClients() ]).then(function(){ renderAll(); toast('All data cleared'); });
+    });
+  });
+
+  function hasSample(){
+    return state.calls.some(function(c){ return c.sample; }) || state.orders.some(function(o){ return o.sample; }) || state.clients.some(function(c){ return c.sample; });
+  }
+  function clearSample(){
+    state.calls = state.calls.filter(function(c){ return !c.sample; });
+    state.orders = state.orders.filter(function(o){ return !o.sample; });
+    state.clients = state.clients.filter(function(c){ return !c.sample; });
+    Promise.all([ saveCalls(), saveOrders(), saveClients() ]).then(function(){ renderAll(); toast('Sample data cleared'); });
+  }
+
+  /* ============== CHART BUILDERS ============== */
+  function groupedBarChart(data, width, height){
+    var padding = { top:14, right:8, bottom:26, left:8 };
+    var max = Math.max.apply(null, data.map(function(d){ return Math.max(d.value, d.target||0); }).concat([1]));
+    var chartW = width - padding.left - padding.right;
+    var chartH = height - padding.top - padding.bottom;
+    var groupW = chartW / data.length;
+    var barW = Math.min(22, groupW*0.28);
+    var bars = '';
+    data.forEach(function(d, i){
+      var gx = padding.left + i*groupW + groupW/2;
+      var tH = ((d.target||0)/max)*chartH;
+      var ty = padding.top + (chartH - tH);
+      var vH = (d.value/max)*chartH;
+      var vy = padding.top + (chartH - vH);
+      bars += '<rect x="'+(gx-barW-2)+'" y="'+ty+'" width="'+barW+'" height="'+Math.max(tH,1)+'" fill="none" stroke="var(--line-strong)" stroke-width="1.4" rx="2"/>';
+      bars += '<rect x="'+(gx+2)+'" y="'+vy+'" width="'+barW+'" height="'+Math.max(vH,1)+'" fill="var(--forest)" rx="2"/>';
+      bars += '<text x="'+gx+'" y="'+(height-8)+'" text-anchor="middle" class="chart-label">'+d.label+'</text>';
+    });
+    return '<svg viewBox="0 0 '+width+' '+height+'" class="chart-svg" preserveAspectRatio="xMidYMid meet">'+bars+'</svg>';
+  }
+
+  function singleBarChart(data, width, height, color){
+    var padding = { top:10, right:6, bottom:22, left:6 };
+    var max = Math.max.apply(null, data.map(function(d){ return d.value; }).concat([1]));
+    var chartW = width - padding.left - padding.right;
+    var chartH = height - padding.top - padding.bottom;
+    var groupW = chartW / data.length;
+    var barW = Math.max(3, groupW*0.55);
+    var bars = '';
+    data.forEach(function(d, i){
+      var gx = padding.left + i*groupW + groupW/2;
+      var vH = (d.value/max)*chartH;
+      var vy = padding.top + (chartH - vH);
+      bars += '<rect x="'+(gx-barW/2)+'" y="'+vy+'" width="'+barW+'" height="'+Math.max(vH,1)+'" fill="'+color+'" rx="2"/>';
+      if(i % 2 === 0){
+        bars += '<text x="'+gx+'" y="'+(height-6)+'" text-anchor="middle" class="chart-label">'+d.label+'</text>';
+      }
+    });
+    return '<svg viewBox="0 0 '+width+' '+height+'" class="chart-svg" preserveAspectRatio="xMidYMid meet">'+bars+'</svg>';
+  }
+
+  function stampSVG(pct){
+    var color = pct>=100 ? 'var(--forest)' : (pct>=60 ? 'var(--amber)' : 'var(--coral)');
+    return '<svg viewBox="0 0 160 160" class="stamp-svg">'+
+      '<circle cx="80" cy="80" r="70" fill="none" stroke="'+color+'" stroke-width="3" stroke-dasharray="6 5"/>'+
+      '<circle cx="80" cy="80" r="57" fill="none" stroke="'+color+'" stroke-width="1.4"/>'+
+      '<text x="80" y="75" text-anchor="middle" class="stamp-pct" fill="'+color+'">'+pct+'%</text>'+
+      '<text x="80" y="97" text-anchor="middle" class="stamp-label" fill="'+color+'">OF TARGET</text>'+
+      '</svg>';
+  }
+
+  /* ============== DATA HELPERS ============== */
+  function ordersInMonth(mk){ return state.orders.filter(function(o){ return monthKey(o.date)===mk; }); }
+  function callsInMonth(mk){ return state.calls.filter(function(c){ return monthKey(c.date)===mk; }); }
+  function achievedRevenue(mk){
+    return ordersInMonth(mk).filter(function(o){ return o.status!=='Pending'; }).reduce(function(s,o){ return s+Number(o.totalValue||0); }, 0);
+  }
+  function pipelineRevenue(mk){
+    return ordersInMonth(mk).filter(function(o){ return o.status==='Pending'; }).reduce(function(s,o){ return s+Number(o.totalValue||0); }, 0);
+  }
+  function monthLabel(mk){
+    var parts = mk.split('-'); var d = new Date(Number(parts[0]), Number(parts[1])-1, 1);
+    return d.toLocaleDateString('en-US', { month:'short' });
+  }
+  function offsetMonthKey(offset){
+    var d = new Date(); d.setDate(1); d.setMonth(d.getMonth()+offset);
+    return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0');
+  }
+
+  /* ============== RENDER: DASHBOARD ============== */
+  function renderDashboard(){
+    var mk = currentMonthKey();
+    var achieved = achievedRevenue(mk);
+    var pipeline = pipelineRevenue(mk);
+    var target = Number(state.profile.monthlyValueTarget||0);
+    var pct = target>0 ? Math.round((achieved/target)*100) : 0;
+    var callsCount = callsInMonth(mk).length;
+    var callTarget = Number(state.profile.monthlyCallTarget||0);
+
+    document.getElementById('stampWrap').innerHTML = stampSVG(pct);
+    document.getElementById('heroHeadline').innerHTML = '<span class="num mono">'+fmtMoney(achieved)+'</span> of '+fmtMoney(target)+' target';
+    document.getElementById('heroSub').textContent = state.profile.name+' · '+state.profile.territory+' · '+(pipeline>0 ? fmtMoney(pipeline)+' pending in pipeline' : 'No pending orders right now');
+
+    var now = new Date();
+    var dim = daysInMonth(now.getFullYear(), now.getMonth());
+    var dayOfMonth = now.getDate();
+    document.getElementById('tallyLabel').textContent = 'Day '+dayOfMonth+' / '+dim;
+    document.getElementById('tallyFill').style.width = Math.round((dayOfMonth/dim)*100)+'%';
+
+    // sample banner
+    var bannerEl = document.getElementById('sampleBanner');
+    if(hasSample()){
+      bannerEl.innerHTML = '<div class="sample-banner"><span>This is sample data so you can see the tracker in action.</span><button id="clearSampleBtn">Clear sample data</button></div>';
+      document.getElementById('clearSampleBtn').addEventListener('click', clearSample);
+    } else {
+      bannerEl.innerHTML = '';
+    }
+
+    // KPI grid
+    var callPct = callTarget>0 ? Math.round((callsCount/callTarget)*100) : 0;
+    var activeClients = state.clients.length;
+    var ordersThisMonth = ordersInMonth(mk);
+    var kpis = [
+      { label:'Calls this month', value: callsCount + ' <small>/ '+callTarget+'</small>', note: callPct+'% of call target', cls: callPct>=100?'up':(callPct<50?'down':'') },
+      { label:'Orders this month', value: String(ordersThisMonth.length), note: fmtMoney(ordersThisMonth.reduce(function(s,o){return s+Number(o.totalValue||0);},0))+' total value', cls:'' },
+      { label:'Pipeline (pending)', value: fmtMoney(pipeline), note: ordersThisMonth.filter(function(o){return o.status==='Pending';}).length+' orders awaiting confirmation', cls:'' },
+      { label:'Active clients', value: String(activeClients), note: state.clients.filter(function(c){return c.nextVisitDue && c.nextVisitDue < todayISO();}).length+' visits overdue', cls: '' }
+    ];
+    document.getElementById('kpiGrid').innerHTML = kpis.map(function(k){
+      return '<div class="kpi"><div class="kpi-label">'+k.label+'</div><div class="kpi-value mono">'+k.value+'</div><div class="kpi-note '+k.cls+'">'+k.note+'</div></div>';
+    }).join('');
+
+    // revenue chart (6 months)
+    var revData = [];
+    for(var i=5;i>=0;i--){
+      var mkey = offsetMonthKey(-i);
+      revData.push({ label: monthLabel(mkey), value: achievedRevenue(mkey), target: target });
+    }
+    document.getElementById('revenueChart').innerHTML = groupedBarChart(revData, 560, 190);
+
+    // calls chart (14 days)
+    var callData = [];
+    for(var d14=13; d14>=0; d14--){
+      var iso = isoDaysAgo(d14);
+      var count = state.calls.filter(function(c){ return c.date===iso; }).length;
+      callData.push({ label: fmtDateShort(iso).slice(0,3), value: count });
+    }
+    document.getElementById('callsChart').innerHTML = singleBarChart(callData, 560, 140, 'var(--amber)');
+
+    // due list
+    var due = state.clients.filter(function(c){ return c.nextVisitDue; })
+      .slice().sort(function(a,b){ return a.nextVisitDue.localeCompare(b.nextVisitDue); }).slice(0,5);
+    var dueHtml = due.map(function(c){
+      var overdue = c.nextVisitDue < todayISO();
+      var soon = !overdue && c.nextVisitDue <= isoDaysAhead(7);
+      var dotColor = overdue ? 'var(--coral)' : (soon ? 'var(--amber)' : 'var(--forest)');
+      return '<div class="list-row"><span class="list-dot" style="background:'+dotColor+'"></span><div class="body"><div class="title-line">'+escapeHtml(c.name)+'</div><div class="sub-line">'+escapeHtml(c.type)+(c.specialty ? ' · '+escapeHtml(c.specialty) : '')+'</div></div><div class="meta">'+fmtDateShort(c.nextVisitDue)+'</div></div>';
+    }).join('');
+    document.getElementById('dueList').innerHTML = due.length ? dueHtml : emptyState('No visits scheduled', 'Add a next-visit date to a client to see it here.');
+
+    // activity feed
+    var activity = state.calls.map(function(c){ return { type:'call', date:c.date, title:c.clientName, sub:c.callType+(c.productsDetailed ? ' · '+c.productsDetailed : ''), meta:c.outcome }; })
+      .concat(state.orders.map(function(o){ return { type:'order', date:o.date, title:o.clientName, sub:o.product+' · '+fmtMoney(o.totalValue), meta:o.status }; }))
+      .sort(function(a,b){ return b.date.localeCompare(a.date); }).slice(0,6);
+    var actHtml = activity.map(function(a){
+      var dot = a.type==='call' ? 'var(--forest)' : 'var(--amber)';
+      return '<div class="list-row"><span class="list-dot" style="background:'+dot+'"></span><div class="body"><div class="title-line">'+escapeHtml(a.title)+'</div><div class="sub-line">'+escapeHtml(a.sub)+'</div></div><div class="meta">'+fmtDateShort(a.date)+'</div></div>';
+    }).join('');
+    document.getElementById('activityList').innerHTML = activity.length ? actHtml : emptyState('No activity yet', 'Log a call or record an order to start building this feed.');
+  }
+
+  function emptyState(title, sub){
+    return '<div class="empty-state"><div class="et">'+title+'</div><p>'+sub+'</p></div>';
+  }
+
+  /* ============== RENDER: CALLS TABLE ============== */
+  function renderCalls(filterText){
+    var q = (filterText||'').toLowerCase().trim();
+    var rows = state.calls.filter(function(c){
+      if(!q) return true;
+      return (c.clientName||'').toLowerCase().indexOf(q)>-1 || (c.productsDetailed||'').toLowerCase().indexOf(q)>-1 || (c.notes||'').toLowerCase().indexOf(q)>-1;
+    }).slice().sort(function(a,b){ return b.date.localeCompare(a.date); });
+
+    document.getElementById('callCount').textContent = rows.length + (rows.length===1 ? ' call' : ' calls');
+
+    if(!rows.length){
+      document.getElementById('callsTableWrap').innerHTML = emptyState('No calls yet', q ? 'Nothing matches your search.' : 'Log your first field call to start building your call history.');
+      return;
+    }
+    var body = rows.map(function(c){
+      var badgeCls = c.outcome==='Positive' ? 'badge-forest' : (c.outcome==='Negative' ? 'badge-coral' : 'badge-amber');
+      return '<tr data-id="'+c.id+'">'+
+        '<td data-label="Date" class="cell-mono">'+fmtDateShort(c.date)+'</td>'+
+        '<td data-label="Client" class="cell-strong">'+escapeHtml(c.clientName)+'</td>'+
+        '<td data-label="Type">'+escapeHtml(c.callType)+'</td>'+
+        '<td data-label="Products">'+escapeHtml(c.productsDetailed||'—')+'</td>'+
+        '<td data-label="Outcome"><span class="badge '+badgeCls+'">'+c.outcome+'</span></td>'+
+        '</tr>';
+    }).join('');
+    document.getElementById('callsTableWrap').innerHTML =
+      '<table class="ledger"><thead><tr><th>Date</th><th>Client</th><th>Type</th><th>Products</th><th>Outcome</th></tr></thead><tbody>'+body+'</tbody></table>';
+    document.querySelectorAll('#callsTableWrap tbody tr').forEach(function(tr){
+      tr.addEventListener('click', function(){ openCallModal(tr.dataset.id); });
+    });
+  }
+
+  /* ============== RENDER: ORDERS TABLE ============== */
+  function renderOrders(filterText){
+    var q = (filterText||'').toLowerCase().trim();
+    var rows = state.orders.filter(function(o){
+      if(!q) return true;
+      return (o.clientName||'').toLowerCase().indexOf(q)>-1 || (o.product||'').toLowerCase().indexOf(q)>-1;
+    }).slice().sort(function(a,b){ return b.date.localeCompare(a.date); });
+
+    document.getElementById('orderCount').textContent = rows.length + (rows.length===1 ? ' order' : ' orders');
+
+    if(!rows.length){
+      document.getElementById('ordersTableWrap').innerHTML = emptyState('No orders yet', q ? 'Nothing matches your search.' : 'Record your first order to start tracking revenue.');
+      return;
+    }
+    var body = rows.map(function(o){
+      var badgeCls = o.status==='Delivered' ? 'badge-forest' : (o.status==='Pending' ? 'badge-amber' : 'badge-forest');
+      return '<tr data-id="'+o.id+'">'+
+        '<td data-label="Date" class="cell-mono">'+fmtDateShort(o.date)+'</td>'+
+        '<td data-label="Client" class="cell-strong">'+escapeHtml(o.clientName)+'</td>'+
+        '<td data-label="Product">'+escapeHtml(o.product)+'</td>'+
+        '<td data-label="Qty" class="cell-mono">'+escapeHtml(o.quantity)+'</td>'+
+        '<td data-label="Total" class="cell-mono">'+fmtMoney(o.totalValue)+'</td>'+
+        '<td data-label="Status"><span class="badge '+badgeCls+'">'+o.status+'</span></td>'+
+        '</tr>';
+    }).join('');
+    document.getElementById('ordersTableWrap').innerHTML =
+      '<table class="ledger"><thead><tr><th>Date</th><th>Client</th><th>Product</th><th>Qty</th><th>Total</th><th>Status</th></tr></thead><tbody>'+body+'</tbody></table>';
+    document.querySelectorAll('#ordersTableWrap tbody tr').forEach(function(tr){
+      tr.addEventListener('click', function(){ openOrderModal(tr.dataset.id); });
+    });
+  }
+
+  /* ============== RENDER: CLIENTS TABLE ============== */
+  function lastCallFor(name){
+    var matches = state.calls.filter(function(c){ return c.clientName===name; }).slice().sort(function(a,b){ return b.date.localeCompare(a.date); });
+    return matches.length ? matches[0].date : null;
+  }
+  function renderClients(filterText){
+    var q = (filterText||'').toLowerCase().trim();
+    var rows = state.clients.filter(function(c){
+      if(!q) return true;
+      return (c.name||'').toLowerCase().indexOf(q)>-1 || (c.specialty||'').toLowerCase().indexOf(q)>-1;
+    }).slice().sort(function(a,b){ return (a.nextVisitDue||'9999').localeCompare(b.nextVisitDue||'9999'); });
+
+    document.getElementById('clientCount').textContent = rows.length + (rows.length===1 ? ' client' : ' clients');
+
+    if(!rows.length){
+      document.getElementById('clientsTableWrap').innerHTML = emptyState('No clients yet', q ? 'Nothing matches your search.' : 'Add the outlets in your territory to start scheduling visits.');
+      return;
+    }
+    var tierColor = { A:'var(--forest)', B:'var(--amber)', C:'var(--ink-faint)' };
+    var body = rows.map(function(c){
+      var overdue = c.nextVisitDue && c.nextVisitDue < todayISO();
+      var lc = lastCallFor(c.name);
+      return '<tr data-id="'+c.id+'">'+
+        '<td data-label="Name" class="cell-strong"><span class="tier-dot" style="background:'+(tierColor[c.tier]||'var(--ink-faint)')+'"></span>'+escapeHtml(c.name)+'</td>'+
+        '<td data-label="Type">'+escapeHtml(c.type)+(c.specialty ? ' · '+escapeHtml(c.specialty) : '')+'</td>'+
+        '<td data-label="Tier"><span class="badge badge-forest">Tier '+escapeHtml(c.tier)+'</span></td>'+
+        '<td data-label="Next visit" class="cell-mono" style="'+(overdue?'color:var(--coral)':'')+'">'+(c.nextVisitDue ? fmtDateShort(c.nextVisitDue) : '—')+(overdue?' · overdue':'')+'</td>'+
+        '<td data-label="Last call" class="cell-mono">'+(lc ? fmtDateShort(lc) : '—')+'</td>'+
+        '</tr>';
+    }).join('');
+    document.getElementById('clientsTableWrap').innerHTML =
+      '<table class="ledger"><thead><tr><th>Name</th><th>Type</th><th>Tier</th><th>Next visit</th><th>Last call</th></tr></thead><tbody>'+body+'</tbody></table>';
+    document.querySelectorAll('#clientsTableWrap tbody tr').forEach(function(tr){
+      tr.addEventListener('click', function(){ openClientModal(tr.dataset.id); });
+    });
+  }
+
+  /* ============== RENDER: PRODUCTS ============== */
+  function renderProducts(filterText){
+    var q = (filterText||'').toLowerCase().trim();
+    var lines = PRODUCT_LINES.filter(function(line){
+      if(!q) return true;
+      if(line.name.toLowerCase().indexOf(q)>-1) return true;
+      return line.flavors.some(function(f){ return f.toLowerCase().indexOf(q)>-1; });
+    });
+    document.getElementById('productCount').textContent = lines.length + (lines.length===1 ? ' line' : ' lines');
+    if(!lines.length){
+      document.getElementById('productGrid').innerHTML = emptyState('No products match', 'Try a different search term.');
+      return;
+    }
+    document.getElementById('productGrid').innerHTML = lines.map(function(line){
+      var flavorPills = line.flavors.map(function(f){ return '<span class="flavor-pill">'+escapeHtml(f)+'</span>'; }).join('');
+      var packPills = line.packs.map(function(p){ return '<span class="pack-pill">'+escapeHtml(p)+'</span>'; }).join('');
+      return '<div class="product-card">'+
+        '<div class="pc-name">'+escapeHtml(line.name)+'</div>'+
+        '<div class="pc-desc">'+escapeHtml(line.desc)+'</div>'+
+        '<div class="pill-group"><div class="pill-group-label">Flavours</div><div class="pill-row">'+flavorPills+'</div></div>'+
+        '<div class="pill-group"><div class="pill-group-label">Pack sizes</div><div class="pill-row">'+packPills+'</div></div>'+
+        '</div>';
+    }).join('');
+  }
+  document.getElementById('productSearch').addEventListener('input', function(e){ renderProducts(e.target.value); });
+
+  /* ============== RENDER: TARGETS ============== */
+  function renderTargets(){
+    var mk = currentMonthKey();
+    var achieved = achievedRevenue(mk);
+    var target = Number(state.profile.monthlyValueTarget||0);
+    var revPct = target>0 ? Math.min(100, Math.round((achieved/target)*100)) : 0;
+    var callsCount = callsInMonth(mk).length;
+    var callTarget = Number(state.profile.monthlyCallTarget||0);
+    var callPct = callTarget>0 ? Math.min(100, Math.round((callsCount/callTarget)*100)) : 0;
+
+    function bar(label, valLabel, pct, color){
+      return '<div class="progress-row"><div class="pr-top"><span class="lab">'+label+'</span><span class="val mono">'+valLabel+'</span></div><div class="progress-bar"><div class="progress-fill" style="width:'+pct+'%;background:'+color+'"></div></div></div>';
+    }
+    document.getElementById('targetProgress').innerHTML =
+      bar('Revenue', fmtMoney(achieved)+' / '+fmtMoney(target), revPct, revPct>=100?'var(--forest)':'var(--amber)') +
+      bar('Calls', callsCount+' / '+callTarget, callPct, callPct>=100?'var(--forest)':'var(--amber)');
+
+    var revData = [];
+    for(var i=5;i>=0;i--){
+      var mkey = offsetMonthKey(-i);
+      revData.push({ label: monthLabel(mkey), value: achievedRevenue(mkey), target: target });
+    }
+    document.getElementById('targetChart').innerHTML = groupedBarChart(revData, 480, 190);
+
+    document.getElementById('tf-name').value = state.profile.name;
+    document.getElementById('tf-territory').value = state.profile.territory;
+    document.getElementById('tf-currency').value = state.profile.currency;
+    document.getElementById('tf-value').value = state.profile.monthlyValueTarget;
+    document.getElementById('tf-calls').value = state.profile.monthlyCallTarget;
+  }
+
+  document.getElementById('targetsForm').addEventListener('submit', function(e){
+    e.preventDefault();
+    var fd = new FormData(e.target);
+    var obj = Object.fromEntries(fd.entries());
+    state.profile.name = obj.name;
+    state.profile.territory = obj.territory;
+    state.profile.currency = obj.currency;
+    state.profile.monthlyValueTarget = Number(obj.monthlyValueTarget||0);
+    state.profile.monthlyCallTarget = Number(obj.monthlyCallTarget||0);
+    saveProfile().then(function(){ renderAll(); toast('Settings saved'); });
+  });
+
+  /* ============== SIDEBAR REP CARD / TOPBAR ============== */
+  function renderChrome(){
+    document.getElementById('repNameLabel').textContent = state.profile.name || '—';
+    document.getElementById('repTerritoryLabel').textContent = state.profile.territory || '—';
+    document.getElementById('repDateLabel').textContent = new Date().toLocaleDateString('en-US', { weekday:'short', month:'short', day:'numeric', year:'numeric' });
+    document.getElementById('topbarDate').textContent = new Date().toLocaleDateString('en-US', { weekday:'long', month:'short', day:'numeric' });
+  }
+
+  /* ============== SEARCH BINDINGS ============== */
+  document.getElementById('callSearch').addEventListener('input', function(e){ renderCalls(e.target.value); });
+  document.getElementById('orderSearch').addEventListener('input', function(e){ renderOrders(e.target.value); });
+  document.getElementById('clientSearch').addEventListener('input', function(e){ renderClients(e.target.value); });
+
+  /* ============== RENDER ALL ============== */
+  function renderAll(){
+    renderChrome();
+    renderDashboard();
+    renderCalls(document.getElementById('callSearch').value);
+    renderOrders(document.getElementById('orderSearch').value);
+    renderClients(document.getElementById('clientSearch').value);
+    renderProducts(document.getElementById('productSearch').value);
+    renderTargets();
+    refreshClientDatalist();
+    refreshProductDatalist();
+  }
+
+  init();
+})();
+</script>
+</body>
+</html>
